@@ -1,4 +1,4 @@
-import logoUrl from "assets/logo.svg";
+import logoUrl from "assets/rad-icon.png";
 import {
 	Popover,
 	PopoverAnchor,
@@ -13,7 +13,6 @@ import {
 import { AnimatePresence, motion } from "framer-motion";
 import { useMediaQuery } from "hooks/useMediaQuery";
 import { cn } from "lib/cn";
-import { useColorMode } from "lib/color-mode";
 import { BellRing, ChevronDown, X } from "lucide-react";
 import {
 	type FC,
@@ -71,7 +70,6 @@ interface SidebarLogoCarouselProps {
 	sponsors?: SponsorAsset[];
 	collapsed: boolean;
 	inDrawer: boolean;
-	colorMode: string;
 	isRTL: boolean;
 	onNavigateRoot: () => void;
 	onRequestExpand?: () => void;
@@ -82,7 +80,6 @@ const SidebarLogoCarousel: FC<SidebarLogoCarouselProps> = memo(
 		sponsors = [],
 		collapsed,
 		inDrawer,
-		colorMode,
 		isRTL,
 		onNavigateRoot,
 		onRequestExpand,
@@ -94,8 +91,8 @@ const SidebarLogoCarousel: FC<SidebarLogoCarouselProps> = memo(
 			const rebeccaItem = {
 				id: "rebecca",
 				src: logoUrl,
-				alt: "Rebecca",
-				label: "Rebecca",
+				alt: "RAD-VPN",
+				label: "RAD-VPN",
 				isSponsor: false,
 				href: undefined as string | undefined,
 			};
@@ -175,15 +172,9 @@ const SidebarLogoCarousel: FC<SidebarLogoCarouselProps> = memo(
 				) : (
 					<img
 						src={currentItem.src}
-						alt="Rebecca"
+						alt="RAD-VPN"
 						draggable={false}
-						style={{
-							filter:
-								colorMode === "dark"
-									? "brightness(0) invert(1)"
-									: "brightness(0)",
-							transition: "filter 0.25s ease",
-						}}
+
 						className="pointer-events-none size-[30px] object-contain select-none [-webkit-user-drag:none]"
 					/>
 				)}
@@ -558,7 +549,6 @@ export const AppSidebar: FC<AppSidebarProps> = memo(function AppSidebar({
 	const { t, i18n } = useTranslation();
 	const location = useLocation();
 	const navigate = useNavigate();
-	const { colorMode } = useColorMode();
 	const isRTL = i18n.dir(i18n.language) === "rtl";
 	const { navSections } = useNavSections();
 	const unreadNotifications = useUnreadNotifications();
@@ -765,7 +755,6 @@ export const AppSidebar: FC<AppSidebarProps> = memo(function AppSidebar({
 							sponsors={sponsors}
 							collapsed={collapsed}
 							inDrawer={inDrawer}
-							colorMode={colorMode}
 							isRTL={isRTL}
 							onNavigateRoot={() => navigate("/")}
 							onRequestExpand={onRequestExpand}

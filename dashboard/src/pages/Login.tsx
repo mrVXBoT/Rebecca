@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import logoUrl from "assets/logo.svg";
+import logoUrl from "assets/rad-logo.png";
 import { Language } from "components/Language";
 import { Button } from "components/ui/button";
 import {
@@ -636,28 +636,11 @@ export const Login: FC = () => {
 			<div className="relative z-10 w-full max-w-[420px]">
 				<div className="relative overflow-hidden rounded-[24px] border border-panel-border! bg-panel-surface p-6 shadow-[0_24px_64px_-16px_rgba(0,0,0,0.32),inset_0_1px_0_0_rgba(255,255,255,0.7)] transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] sm:p-8 dark:shadow-[0_28px_72px_-16px_rgba(0,0,0,0.7),inset_0_1px_0_0_rgba(255,255,255,0.08)]">
 					<div className="mb-8 flex items-center justify-between">
-						<div className="flex items-center gap-3">
-							<div className="flex size-10 shrink-0 items-center justify-center rounded-[12px] border border-panel-border/80! bg-panel-elevated/80 shadow-[0_1px_2px_rgba(0,0,0,0.06),inset_0_1px_0_0_rgba(255,255,255,0.08)]">
-								<img
-									src={logoUrl}
-									alt=""
-									aria-hidden="true"
-									draggable={false}
-									loading="eager"
-									decoding="sync"
-									style={{
-										filter:
-											colorMode === "dark"
-												? "brightness(0) invert(1)"
-												: "brightness(0)",
-									}}
-									className="pointer-events-none size-6 object-contain select-none [-webkit-user-drag:none]"
-								/>
-							</div>
-							<span className="text-[18px] font-bold tracking-tight text-panel-text leading-none">
-								Rebecca
-							</span>
-						</div>
+						<img
+							src={logoUrl}
+							alt="RAD-VPN"
+							className="size-[76px] rounded-xl object-contain"
+						/>
 
 						<div className="flex items-center gap-1 text-panel-text-muted">
 							<Language triggerVariant="ghost" />

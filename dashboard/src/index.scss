@@ -25,8 +25,8 @@
   --rb-panel-text: #f5f5f5;
   --rb-panel-text-secondary: #d0d0d0;
   --rb-panel-text-muted: #8a8a8a;
-  --rb-panel-accent: #2563eb;
-  --rb-panel-accent-hover: #3b82f6;
+  --rb-panel-accent: #626262;
+  --rb-panel-accent-hover: #505050;
   --rb-panel-row-hover: #1b1b1b;
   --rb-panel-row-selected: #181818;
   --rb-sidebar-offset: 0px;
@@ -34,16 +34,16 @@
   --bg-dark: #101010;
   --surface-light: #242424;
   --surface-dark: #242424;
-  --primary-50: #eff6ff;
-  --primary-100: #dbeafe;
-  --primary-200: #bfdbfe;
-  --primary-300: #93c5fd;
-  --primary-400: #60a5fa;
-  --primary-500: #2563eb;
-  --primary-600: #1d4ed8;
-  --primary-700: #1e40af;
-  --primary-800: #1e3a8a;
-  --primary-900: #172554;
+  --primary-50: #fafafa;
+  --primary-100: #f5f5f5;
+  --primary-200: #e5e5e5;
+  --primary-300: #d4d4d4;
+  --primary-400: #a3a3a3;
+  --primary-500: #626262;
+  --primary-600: #525252;
+  --primary-700: #404040;
+  --primary-800: #262626;
+  --primary-900: #171717;
   --rb-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --rb-ease-standard: cubic-bezier(0.77, 0, 0.175, 1);
   --rb-duration-fast: 140ms;
@@ -68,20 +68,20 @@
 
 .rb-theme-light,
 .chakra-ui-light {
-  --rb-panel-bg: #f0f2f5;
-  --rb-panel-main: #f3f5f8;
+  --rb-panel-bg: #f5f5f5;
+  --rb-panel-main: #fafafa;
   --rb-panel-sidebar: #ffffff;
   --rb-panel-surface: #ffffff;
-  --rb-panel-elevated: #e2e6eb;
-  --rb-panel-border: #cbd2d9;
-  --rb-panel-border-strong: #9aa5b1;
-  --rb-panel-text: #101318;
-  --rb-panel-text-secondary: #3e4651;
-  --rb-panel-text-muted: #626d7a;
-  --rb-panel-row-hover: #f0f2f5;
+  --rb-panel-elevated: #e5e5e5;
+  --rb-panel-border: #d4d4d4;
+  --rb-panel-border-strong: #a3a3a3;
+  --rb-panel-text: #171717;
+  --rb-panel-text-secondary: #404040;
+  --rb-panel-text-muted: #595959;
+  --rb-panel-row-hover: #f5f5f5;
   --rb-panel-row-selected: #ffffff;
-  --bg-light: #f0f2f5;
-  --bg-dark: #f0f2f5;
+  --bg-light: #f5f5f5;
+  --bg-dark: #f5f5f5;
   --surface-light: #ffffff;
   --surface-dark: #ffffff;
 }
