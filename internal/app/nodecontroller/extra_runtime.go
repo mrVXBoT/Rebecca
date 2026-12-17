@@ -3,6 +3,7 @@ package nodecontroller
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
@@ -193,7 +194,9 @@ func (r Repository) sshUsersForServices(ctx context.Context, serviceIDs []int64)
 		marks[i], args[i] = "?", id
 	}
 	rows, err := r.db.QueryContext(ctx, `
-SELECT id, username, COALESCE(credential_key, ''), COALESCE(ip_limit, 0)
+SELECT id, username, COALESCE(credential_key, ''), COALESCE(ip_limit, 0),
+       COALESCE((SELECT settings FROM user_credentials
+                 WHERE user_id = users.id AND type = 'ssh' ORDER BY id LIMIT 1), '{}')
 FROM users
 WHERE status IN ('active', 'on_hold') AND service_id IN (`+strings.Join(marks, ",")+`)
 ORDER BY id`, args...)
@@ -204,15 +207,24 @@ ORDER BY id`, args...)
 	users := []ExtraRuntimeUser{}
 	for rows.Next() {
 		var user ExtraRuntimeUser
-		var credential string
-		if err := rows.Scan(&user.UserID, &user.Username, &credential, &user.DeviceLimit); err != nil {
+		var credential, settings string
+		if err := rows.Scan(&user.UserID, &user.Username, &credential, &user.DeviceLimit, &settings); err != nil {
 			return nil, err
 		}
-		password, err := userapp.SSHPasswordFromCredentialKey(credential)
-		if err != nil {
-			return nil, fmt.Errorf("user %d SSH credential: %w", user.UserID, err)
+		var stored struct {
+			Password string `json:"password"`
 		}
-		user.Password = password
+		if err := json.Unmarshal([]byte(settings), &stored); err != nil {
+			return nil, fmt.Errorf("user %d SSH password settings: %w", user.UserID, err)
+		}
+		user.Password = stored.Password
+		if user.Password == "" {
+			password, err := userapp.SSHPasswordFromCredentialKey(credential)
+			if err != nil {
+				return nil, fmt.Errorf("user %d SSH credential: %w", user.UserID, err)
+			}
+			user.Password = password
+		}
 		users = append(users, user)
 	}
 	return users, rows.Err()

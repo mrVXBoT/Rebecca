@@ -71,6 +71,7 @@ export type FormType = Pick<
 > & {
 	credential_key: string | null;
 	manual_key_entry: boolean;
+	ssh_password: string;
 	service_id: number | null;
 	next_plan_enabled: boolean;
 	next_plan_data_limit: number | null;
@@ -113,6 +114,18 @@ const ON_HOLD_QUICK_DAYS = [7, 30, 60, 90, 180, 365];
 const createId = () =>
 	typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : Math.random().toString(36).slice(2);
 
+function getSSHPassword(user: User): string {
+	for (const link of user.links ?? []) {
+		if (!link.startsWith("ssh://")) continue;
+		try {
+			return decodeURIComponent(new URL(link).password);
+		} catch {
+			continue;
+		}
+	}
+	return "";
+}
+
 const formatUser = (user: User): FormType => {
 	const nextPlan = user.next_plans?.[0] ?? null;
 	return {
@@ -128,6 +141,7 @@ const formatUser = (user: User): FormType => {
 		service_id: user.service_id ?? null,
 		credential_key: user.credential_key ?? null,
 		manual_key_entry: false,
+		ssh_password: getSSHPassword(user),
 		next_plan_enabled: Boolean(nextPlan),
 		next_plan_data_limit: nextPlan?.data_limit ? Number((nextPlan.data_limit / BYTES_PER_GB).toFixed(5)) : null,
 		next_plan_expire: nextPlan?.expire ?? null,
@@ -147,6 +161,7 @@ const getDefaultValues = (): FormType => ({
 	expire: null,
 	credential_key: null,
 	manual_key_entry: false,
+	ssh_password: "",
 	flow: "",
 	username: "",
 	data_limit_reset_strategy: "no_reset",
@@ -253,6 +268,7 @@ const buildSchema = (existingUsername: string | undefined) => {
 			.optional()
 			.transform((value) => (typeof value === "number" && Number.isFinite(value) ? value : null)),
 		manual_key_entry: z.boolean().default(false),
+		ssh_password: z.string().max(1024).default(""),
 		credential_key: z
 			.union([z.string(), z.null(), z.undefined()])
 			.transform((value) => {
@@ -370,6 +386,10 @@ export const UserDialog: FC<UserDialogProps> = () => {
 	const DAYS_UNIT = t("userDialog.days");
 
 	const [initialValues] = useState<FormType>(() => (editingUser ? formatUser(editingUser) : getDefaultValues()));
+	const [showSSHPassword, setShowSSHPassword] = useState(false);
+	useEffect(() => {
+		if (!isOpen) setShowSSHPassword(false);
+	}, [isOpen]);
 	const [submitStatus, setSubmitStatus] = useState<SubmitStatus>("idle");
 	const [loading, setLoading] = useState(false);
 	const [deleteLoading, setDeleteLoading] = useState(false);
@@ -697,6 +717,7 @@ export const UserDialog: FC<UserDialogProps> = () => {
 		syncedUserRef.current = editingUser;
 		const next = formatUser(editingUser);
 		form.reset(next);
+		setShowSSHPassword(false);
 		setAutoRenewRules(
 			next.next_plan_enabled
 				? [
@@ -864,6 +885,7 @@ export const UserDialog: FC<UserDialogProps> = () => {
 			speed_limit,
 			credential_key,
 			manual_key_entry,
+			ssh_password,
 			...rest
 		} = values;
 
@@ -999,6 +1021,7 @@ export const UserDialog: FC<UserDialogProps> = () => {
 				on_hold_expire_duration: status === "on_hold" ? on_hold_expire_duration : null,
 			};
 			if (canSetCustomKey && manual_key_entry && credential_key) serviceBody.credential_key = credential_key;
+			if (ssh_password) serviceBody.ssh_password = ssh_password;
 			if (nextPlanPayload) serviceBody.next_plans = [nextPlanPayload];
 
 			createUserWithService(serviceBody)
@@ -1046,6 +1069,7 @@ export const UserDialog: FC<UserDialogProps> = () => {
 			body.data_limit_reset_strategy = data_limit && data_limit > 0 ? data_limit_reset_strategy : "no_reset";
 		}
 		if (canSetCustomKey && manual_key_entry && credential_key) body.credential_key = credential_key;
+		if (ssh_password !== getSSHPassword(editingUser)) body.ssh_password = ssh_password;
 		if (nextPlanPayload) {
 			body.next_plans = [nextPlanPayload];
 		} else if (!next_plan_enabled && (editingUser?.next_plans?.length ?? 0) > 0) {
@@ -1448,6 +1472,23 @@ export const UserDialog: FC<UserDialogProps> = () => {
 									))}
 								</SelectContent>
 							</Select>
+						</FormField>
+					)}
+				/>
+			) : null}
+
+			{(!isEditing || (editingUser && getSSHPassword(editingUser))) ? (
+				<Controller
+					name="ssh_password"
+					control={form.control}
+					render={({ field }) => (
+						<FormField label={i18n.language.startsWith("fa") ? "رمز SSH" : "SSH password"} className="sm:col-span-2">
+							<div className="flex items-center gap-2">
+								<Input {...field} type={showSSHPassword ? "text" : "password"} autoComplete="new-password" disabled={disabled} />
+								<button type="button" className={buttonVariants({ variant: "outline" })} onClick={() => setShowSSHPassword(!showSSHPassword)}>
+									{i18n.language.startsWith("fa") ? (showSSHPassword ? "پنهان کردن" : "نمایش") : (showSSHPassword ? "Hide" : "Show")}
+								</button>
+							</div>
 						</FormField>
 					)}
 				/>

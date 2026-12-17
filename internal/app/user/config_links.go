@@ -1687,7 +1687,8 @@ func masqueShareLink(remark string, address string, inbound ResolvedInbound, set
 }
 
 func sshShareLink(remark string, address string, inbound ResolvedInbound, settings map[string]any) string {
-	userinfo := url.UserPassword(jsonvalue.String(settings["username"]), jsonvalue.String(settings["password"])).String()
+	password, _ := settings["password"].(string)
+	userinfo := url.UserPassword(jsonvalue.String(settings["username"]), password).String()
 	return "ssh://" + userinfo + "@" + address + ":" + portString(inbound["port"]) + "#" + percentEncode(remark, "/", false)
 }
 

@@ -157,6 +157,7 @@ export type UserCreateWithService = Pick<
 	auto_delete_in_days?: number | null;
 	next_plans?: NextPlan[];
 	credential_key?: string;
+	ssh_password?: string;
 	group_id?: number | null;
 	tags?: string[];
 };

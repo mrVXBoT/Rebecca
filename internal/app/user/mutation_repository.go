@@ -78,6 +78,7 @@ func (r Repository) createUserMutation(ctx context.Context, admin adminapp.Admin
 			SpeedLimitKbps:         payload.SpeedLimitKbps,
 			Flow:                   payload.Flow,
 			CredentialKey:          payload.CredentialKey,
+			SSHPassword:            payload.SSHPassword,
 		}
 		if err := ValidateUserServiceCreate(&servicePayload, catalog); err != nil {
 			return MutationResult{}, clientError(400, err.Error())
@@ -93,6 +94,13 @@ func (r Repository) createUserMutation(ctx context.Context, admin adminapp.Admin
 		if err := ValidateUserCreatePermissions(admin, payload, catalog); err != nil {
 			return MutationResult{}, permissionHTTPError(err)
 		}
+	}
+	sshService := len(service.AllowedInbounds["ssh"]) > 0
+	if sshService && payload.SSHPassword == nil {
+		return MutationResult{}, clientError(400, "SSH password is required for this service")
+	}
+	if err := validateSSHPassword(payload.SSHPassword, sshService); err != nil {
+		return MutationResult{}, err
 	}
 	status := string(UserStatusActive)
 	if payload.Status != "" {
@@ -153,8 +161,10 @@ INSERT INTO users (
 			return MutationResult{}, errors.Join(err, scanErr)
 		}
 	}
-	if err := r.insertProxiesForNewUserTx(ctx, tx, userID, ProxyPayload{}, payload.Inbounds, serviceID, catalog); err != nil {
-		return MutationResult{}, err
+	if payload.SSHPassword != nil {
+		if err := r.writeSSHPasswordTx(ctx, tx, userID, *payload.SSHPassword); err != nil {
+			return MutationResult{}, err
+		}
 	}
 	if err := r.insertNextPlansForNewUserTx(ctx, tx, userID, payload.NextPlans); err != nil {
 		return MutationResult{}, err
@@ -166,7 +176,11 @@ INSERT INTO users (
 	if err := r.recordCreatedTrafficTx(ctx, tx, admin, serviceID, delta, "user_create", now); err != nil {
 		return MutationResult{}, err
 	}
-	if err := r.enqueueUserOperationForNodesTx(ctx, tx, NodeOperationAddUser, userID, now); err != nil {
+	operation := NodeOperationAddUser
+	if sshService {
+		operation = NodeOperationSyncConfig
+	}
+	if err := r.enqueueUserOperationForNodesTx(ctx, tx, operation, userID, now); err != nil {
 		return MutationResult{}, err
 	}
 	if err := tx.Commit(); err != nil {
@@ -239,6 +253,16 @@ func (r Repository) updateUserMutation(ctx context.Context, admin adminapp.Admin
 	}
 	if (targetServiceID == nil || *targetServiceID <= 0) && !renameOnly {
 		return MutationResult{}, clientError(400, "service_id is required. Users must be assigned to a service.")
+	}
+
+	if payload.SSHPassword != nil {
+		isSSH := targetServiceID != nil && len(catalog.Services[*targetServiceID].AllowedInbounds["ssh"]) > 0
+		if err := validateSSHPassword(payload.SSHPassword, isSSH); err != nil {
+			return MutationResult{}, err
+		}
+		if err := r.writeSSHPasswordTx(ctx, tx, existing.ID, *payload.SSHPassword); err != nil {
+			return MutationResult{}, err
+		}
 	}
 
 	newStatus := string(existing.Status)
@@ -370,7 +394,7 @@ UPDATE users SET credential_key = ?, subscription_revision = subscription_revisi
 				return MutationResult{}, err
 			}
 		}
-		if err := r.deleteProxiesTx(ctx, tx, existing.ID); err != nil {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM user_credentials WHERE user_id = ? AND type <> 'ssh'`, existing.ID); err != nil {
 			return MutationResult{}, err
 		}
 	}
@@ -421,6 +445,9 @@ UPDATE users SET credential_key = ?, subscription_revision = subscription_revisi
 				break
 			}
 		}
+	}
+	if payload.SSHPassword != nil {
+		operationType = NodeOperationSyncConfig
 	}
 	if operationType != "" {
 		if err := r.enqueueUserOperationForNodesTx(ctx, tx, operationType, existing.ID, now, existing.ServiceID, targetServiceID); err != nil {
@@ -568,7 +595,7 @@ UPDATE users SET credential_key = ?, subscription_token = '', subscription_revis
 		key, dbTime(now), existing.ID); err != nil {
 		return MutationResult{}, err
 	}
-	if err := r.deleteProxiesTx(ctx, tx, existing.ID); err != nil {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM user_credentials WHERE user_id = ? AND type <> 'ssh'`, existing.ID); err != nil {
 		return MutationResult{}, err
 	}
 	if isRuntimeStatus(existing.Status) {
@@ -657,4 +684,29 @@ func (r Repository) activeNextMutation(ctx context.Context, admin adminapp.Admin
 		return MutationResult{}, err
 	}
 	return MutationResult{UserID: existing.ID, Username: existing.Username, Status: string(UserStatusActive)}, nil
+}
+
+func validateSSHPassword(password *string, isSSH bool) error {
+	if password == nil {
+		return nil
+	}
+	if !isSSH {
+		return clientError(400, "SSH password requires a service with an SSH inbound")
+	}
+	if strings.TrimSpace(*password) == "" || len(*password) > 1024 || strings.ContainsAny(*password, "\x00\r\n") {
+		return clientError(400, "SSH password must be non-empty, at most 1024 bytes, and on one line")
+	}
+	return nil
+}
+
+func (r Repository) writeSSHPasswordTx(ctx context.Context, tx *sql.Tx, userID int64, password string) error {
+	if _, err := tx.ExecContext(ctx, "DELETE FROM user_credentials WHERE user_id = ? AND type = 'ssh'", userID); err != nil {
+		return err
+	}
+	settings, err := json.Marshal(map[string]string{"password": password})
+	if err != nil {
+		return err
+	}
+	_, err = tx.ExecContext(ctx, "INSERT INTO user_credentials (user_id, type, settings) VALUES (?, 'ssh', ?)", userID, string(settings))
+	return err
 }

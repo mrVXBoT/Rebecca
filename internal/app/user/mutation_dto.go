@@ -78,6 +78,7 @@ type NextPlanPayload struct {
 
 type UserPayloadBase struct {
 	CredentialKey          *string                    `json:"credential_key,omitempty"`
+	SSHPassword            *string                    `json:"ssh_password,omitempty"`
 	Proxies                ProxyPayload               `json:"proxies,omitempty"`
 	Flow                   *string                    `json:"flow,omitempty"`
 	Expire                 *int64                     `json:"expire,omitempty"`
@@ -117,6 +118,7 @@ type UserServiceCreate struct {
 	SpeedLimitKbps         *int64                     `json:"speed_limit_kbps,omitempty"`
 	Flow                   *string                    `json:"flow,omitempty"`
 	CredentialKey          *string                    `json:"credential_key,omitempty"`
+	SSHPassword            *string                    `json:"ssh_password,omitempty"`
 }
 
 type UserModify struct {
@@ -214,6 +216,7 @@ func (p UserServiceCreate) ToUserCreate(service ServiceInfo) UserCreate {
 	return UserCreate{
 		UserPayloadBase: UserPayloadBase{
 			CredentialKey:          p.CredentialKey,
+			SSHPassword:            p.SSHPassword,
 			Proxies:                ProxyPayload{},
 			Flow:                   p.Flow,
 			Expire:                 p.Expire,
