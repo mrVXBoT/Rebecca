@@ -1,4 +1,3 @@
-import { useQuery } from "@tanstack/react-query";
 import {
 	Breadcrumb,
 	BreadcrumbEllipsisDropdown,
@@ -54,7 +53,6 @@ import ReactCountryFlag from "react-country-flag";
 import { useTranslation } from "react-i18next";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { logout as logoutSession } from "service/auth";
-import { getSponsors, type SponsorAsset } from "service/sponsors";
 import { AdminRole, AdminSection } from "types/Admin";
 import { clearClientSession } from "utils/session";
 import ImperialIranFlag from "../assets/imperial-iran-flag.svg?react";
@@ -78,7 +76,6 @@ import {
 	NotificationProvider,
 	useNotificationCenter,
 } from "./NotificationBell";
-import { SponsorCarousel } from "./SponsorCarousel";
 import ThemeSelector from "./ThemeSelector";
 
 const TAB_ICONS: Record<string, ElementType> = {
@@ -266,8 +263,6 @@ function AppLayoutContent() {
 	);
 	const [shellBootSettled, setShellBootSettled] = useState(false);
 	const [shellReady, setShellReady] = useState(false);
-	const [bannersVisible, setBannersVisible] = useState(false);
-	const shellReadyAtRef = useRef<number | null>(null);
 
 	useEffect(() => {
 		const frame = window.requestAnimationFrame(() => {
@@ -281,7 +276,6 @@ function AppLayoutContent() {
 		if (!shellBootSettled) return;
 		if (!getUserIsSuccess && !getUserIsError) return;
 		if (activeLoadingCount > 0) return;
-		shellReadyAtRef.current = Date.now();
 		setShellReady(true);
 	}, [
 		shellReady,
@@ -292,19 +286,6 @@ function AppLayoutContent() {
 	]);
 
 	const isShellLoading = !shellReady;
-	const cachedRole = useMemo(() => {
-		try {
-			return localStorage.getItem("rb-user-role");
-		} catch {
-			return null;
-		}
-	}, []);
-	const effectiveRole = getUserIsSuccess
-		? userData.role
-		: (cachedRole as AdminRole | null);
-	const canSeeSponsors =
-		effectiveRole === AdminRole.FullAccess || effectiveRole === AdminRole.Sudo;
-
 	useEffect(() => {
 		if (getUserIsSuccess && userData.role) {
 			try {
@@ -312,119 +293,6 @@ function AppLayoutContent() {
 			} catch {}
 		}
 	}, [getUserIsSuccess, userData.role]);
-
-	const sponsorsQuery = useQuery({
-		queryKey: ["sponsors"],
-		queryFn: getSponsors,
-		staleTime: 5 * 60 * 1000,
-		gcTime: 30 * 60 * 1000,
-		retry: false,
-		enabled: canSeeSponsors,
-		initialData: () => {
-			try {
-				const raw = sessionStorage.getItem("rb-sponsors-cache");
-				return raw ? JSON.parse(raw) : undefined;
-			} catch {
-				return undefined;
-			}
-		},
-		initialDataUpdatedAt: 0,
-	});
-
-	useEffect(() => {
-		if (sponsorsQuery.data && canSeeSponsors) {
-			try {
-				sessionStorage.setItem(
-					"rb-sponsors-cache",
-					JSON.stringify(sponsorsQuery.data),
-				);
-			} catch {}
-		}
-	}, [sponsorsQuery.data, canSeeSponsors]);
-
-	const sponsorData = canSeeSponsors ? sponsorsQuery.data : undefined;
-	const sponsorHeaderItems = useMemo(
-		() =>
-			(sponsorData?.header ?? []).slice(0, 3).map((asset: SponsorAsset) => ({
-				id: asset.id,
-				src: asset.image_url,
-				alt: asset.alt || asset.label || "Sponsor",
-				href: asset.target_url,
-				label: asset.label,
-				isSponsor: true,
-			})),
-		[sponsorData?.header],
-	);
-	const sponsorHeaderMobileItems = useMemo(
-		() =>
-			(sponsorData?.header_mobile ?? [])
-				.slice(0, 3)
-				.map((asset: SponsorAsset) => ({
-					id: asset.id,
-					src: asset.image_url,
-					alt: asset.alt || asset.label || "Sponsor",
-					href: asset.target_url,
-					label: asset.label,
-					isSponsor: true,
-				})),
-		[sponsorData?.header_mobile],
-	);
-	const sponsorSidebarLogoItems = useMemo(() => {
-		const extra = sponsorData as unknown as
-			| { sidebarLogo?: SponsorAsset[] }
-			| undefined;
-		const rawLogoList: SponsorAsset[] = [
-			...(sponsorData?.sidebar_logo ?? []),
-			...(extra?.sidebarLogo ?? []),
-			...(sponsorData?.sidebar ?? []).filter(
-				(a: SponsorAsset) => a.placement === "sidebar_logo",
-			),
-		];
-		return rawLogoList
-			.filter((a, i, arr) => arr.findIndex((x) => x.id === a.id) === i)
-			.slice(0, 5);
-	}, [sponsorData]);
-	const sponsorSidebarBanners = useMemo(
-		() =>
-			(sponsorData?.sidebar ?? [])
-				.filter((a: SponsorAsset) => a.placement !== "sidebar_logo")
-				.slice(0, 5),
-		[sponsorData?.sidebar],
-	);
-	const mobileHeaderItems = useMemo(
-		() =>
-			sponsorHeaderMobileItems.length > 0
-				? sponsorHeaderMobileItems
-				: sponsorHeaderItems,
-		[sponsorHeaderMobileItems, sponsorHeaderItems],
-	);
-
-	const hasAnimatedBanners =
-		sponsorHeaderItems.length > 0 ||
-		mobileHeaderItems.length > 0 ||
-		sponsorSidebarBanners.length > 0;
-
-	useEffect(() => {
-		if (!shellReady || bannersVisible || !hasAnimatedBanners) return;
-		const elapsed = shellReadyAtRef.current
-			? Date.now() - shellReadyAtRef.current
-			: 0;
-		const remaining = Math.max(0, 1000 - elapsed);
-		let outerRaf = 0;
-		let innerRaf = 0;
-		const timer = window.setTimeout(() => {
-			outerRaf = window.requestAnimationFrame(() => {
-				innerRaf = window.requestAnimationFrame(() => {
-					setBannersVisible(true);
-				});
-			});
-		}, remaining);
-		return () => {
-			window.clearTimeout(timer);
-			window.cancelAnimationFrame(outerRaf);
-			window.cancelAnimationFrame(innerRaf);
-		};
-	}, [shellReady, bannersVisible, hasAnimatedBanners]);
 
 	const navigate = useNavigate();
 	const location = useLocation();
@@ -481,13 +349,8 @@ function AppLayoutContent() {
 	const [breadcrumbMode, setBreadcrumbMode] = useState<
 		"full" | "compact" | "minimal"
 	>("full");
-	const [bannerShrinkable, setBannerShrinkable] = useState(false);
 	const [canTruncateLastCrumbState, setCanTruncateLastCrumbState] =
 		useState(false);
-	const [bannerDimensions, setBannerDimensions] = useState({
-		natural: 220,
-		half: 110,
-	});
 	const canTruncateLastCrumb =
 		canTruncateLastCrumbState &&
 		calendarCompact &&
@@ -1316,27 +1179,6 @@ function AppLayoutContent() {
 	};
 
 	useEffect(() => {
-		const firstBannerSrc = sponsorHeaderItems[0]?.src;
-		if (!firstBannerSrc) return;
-		const probe = new Image();
-		const update = () => {
-			if (probe.naturalWidth && probe.naturalHeight) {
-				const natural = Math.round(
-					(probe.naturalWidth / probe.naturalHeight) * 38,
-				);
-				const half = Math.max(90, Math.round(natural / 2));
-				setBannerDimensions((prev) => {
-					if (prev.natural === natural && prev.half === half) return prev;
-					return { natural, half };
-				});
-			}
-		};
-		probe.onload = update;
-		probe.src = firstBannerSrc;
-		if (probe.complete) update();
-	}, [sponsorHeaderItems[0]?.src]);
-
-	useEffect(() => {
 		if (isShellLoading) return;
 		const headerEl = headerRef.current;
 		if (!headerEl) return;
@@ -1344,25 +1186,6 @@ function AppLayoutContent() {
 		const checkFit = () => {
 			if (!headerRef.current) return;
 			const totalWidth = headerRef.current.clientWidth;
-			const hasBanner = sponsorHeaderItems.length > 0;
-			const bannerImg = headerRef.current.querySelector<HTMLImageElement>(
-				"[data-header-banner] img",
-			);
-			let naturalBannerWidth = 0;
-			if (hasBanner) {
-				if (bannerImg?.naturalWidth && bannerImg.naturalHeight) {
-					naturalBannerWidth = Math.round(
-						(bannerImg.naturalWidth / bannerImg.naturalHeight) * 38,
-					);
-				} else {
-					naturalBannerWidth = bannerDimensions.natural;
-				}
-			}
-			const bannerWidth = hasBanner ? naturalBannerWidth + 2 : 0;
-			const minBannerWidth = hasBanner
-				? Math.max(Math.round(naturalBannerWidth * 0.5), 60)
-				: 0;
-
 			const profileEl = headerRef.current.querySelector<HTMLElement>(
 				"[data-header-profile]",
 			);
@@ -1392,7 +1215,6 @@ function AppLayoutContent() {
 			const headerPadding = isDesktop ? 40 : 24;
 			const hstackGap = 12;
 			const navDividerGaps = 25;
-			const bannerGap = hasBanner ? 10 : 0;
 
 			const getAvailableSpace = (
 				calWidth: number,
@@ -1409,7 +1231,6 @@ function AppLayoutContent() {
 					hstackGap +
 					navButtonWidth +
 					navDividerGaps +
-					bannerGap +
 					controlsWidth;
 				return totalWidth - fixedOverhead;
 			};
@@ -1473,17 +1294,15 @@ function AppLayoutContent() {
 						);
 
 			const buffer = 20;
-			const stage1Needed = fullBreadcrumbWidth + bannerWidth + buffer;
-			const stage2Needed = fullBreadcrumbWidth + bannerWidth + buffer;
-			const stage3Needed = compactBreadcrumbWidth + bannerWidth + buffer;
-			const stage4Needed = minimalBreadcrumbWidth + bannerWidth + buffer;
-			const stage5Needed = minimalBreadcrumbWidth + minBannerWidth + buffer;
+			const stage1Needed = fullBreadcrumbWidth + buffer;
+			const stage2Needed = fullBreadcrumbWidth + buffer;
+			const stage3Needed = compactBreadcrumbWidth + buffer;
+			const stage4Needed = minimalBreadcrumbWidth + buffer;
 
 			let nextCalendarCompact = true;
 			let nextStarsCompact = false;
 			let nextProfileCompact = false;
 			let nextBreadcrumbMode: "full" | "compact" | "minimal" = "minimal";
-			let nextBannerShrinkable = false;
 			let nextTruncate = true;
 
 			if (spaceFullCalFullStars >= stage1Needed) {
@@ -1491,56 +1310,42 @@ function AppLayoutContent() {
 				nextStarsCompact = false;
 				nextProfileCompact = false;
 				nextBreadcrumbMode = "full";
-				nextBannerShrinkable = false;
 				nextTruncate = false;
 			} else if (spaceCompactCalFullStars >= stage2Needed) {
 				nextCalendarCompact = true;
 				nextStarsCompact = false;
 				nextProfileCompact = false;
 				nextBreadcrumbMode = "full";
-				nextBannerShrinkable = false;
 				nextTruncate = false;
 			} else if (spaceCompactCalCompactStars >= stage2Needed) {
 				nextCalendarCompact = true;
 				nextStarsCompact = true;
 				nextProfileCompact = false;
 				nextBreadcrumbMode = "full";
-				nextBannerShrinkable = false;
 				nextTruncate = false;
 			} else if (spaceCompactAllControls >= stage2Needed) {
 				nextCalendarCompact = true;
 				nextStarsCompact = true;
 				nextProfileCompact = true;
 				nextBreadcrumbMode = "full";
-				nextBannerShrinkable = false;
 				nextTruncate = false;
 			} else if (spaceCompactAllControls >= stage3Needed) {
 				nextCalendarCompact = true;
 				nextStarsCompact = true;
 				nextProfileCompact = true;
 				nextBreadcrumbMode = "compact";
-				nextBannerShrinkable = false;
 				nextTruncate = false;
 			} else if (spaceCompactAllControls >= stage4Needed) {
 				nextCalendarCompact = true;
 				nextStarsCompact = true;
 				nextProfileCompact = true;
 				nextBreadcrumbMode = "minimal";
-				nextBannerShrinkable = false;
-				nextTruncate = false;
-			} else if (hasBanner && spaceCompactAllControls >= stage5Needed) {
-				nextCalendarCompact = true;
-				nextStarsCompact = true;
-				nextProfileCompact = true;
-				nextBreadcrumbMode = "minimal";
-				nextBannerShrinkable = true;
 				nextTruncate = false;
 			} else {
 				nextCalendarCompact = true;
 				nextStarsCompact = true;
 				nextProfileCompact = true;
 				nextBreadcrumbMode = "minimal";
-				nextBannerShrinkable = hasBanner;
 				nextTruncate = true;
 			}
 
@@ -1555,9 +1360,6 @@ function AppLayoutContent() {
 			);
 			setBreadcrumbMode((prev) =>
 				prev !== nextBreadcrumbMode ? nextBreadcrumbMode : prev,
-			);
-			setBannerShrinkable((prev) =>
-				prev !== nextBannerShrinkable ? nextBannerShrinkable : prev,
 			);
 			setCanTruncateLastCrumbState((prev) =>
 				prev !== nextTruncate ? nextTruncate : prev,
@@ -1577,10 +1379,8 @@ function AppLayoutContent() {
 			ro.disconnect();
 		};
 	}, [
-		sponsorHeaderItems.length,
 		breadcrumbItems,
 		i18n.language,
-		bannerDimensions.natural,
 		isMobile,
 		getUserIsSuccess,
 		starsCompact,
@@ -1613,9 +1413,6 @@ function AppLayoutContent() {
 					<AppSidebar
 						collapsed={sidebarCollapsed}
 						loading={isShellLoading}
-						bannerVisible={bannersVisible}
-						sponsors={sponsorSidebarLogoItems}
-						sidebarBanners={sponsorSidebarBanners}
 						onRequestExpand={handleSidebarExpand}
 					/>
 				) : null}
@@ -2062,53 +1859,6 @@ function AppLayoutContent() {
 									</BreadcrumbList>
 								</Breadcrumb>
 
-								{isMobile && mobileHeaderItems.length > 0 ? (
-									<div
-										data-header-mobile-banner="true"
-										aria-hidden={!bannersVisible}
-										className={cn(
-											"flex max-h-[38px] min-w-[40px] max-w-full shrink items-center justify-start overflow-hidden transition-transform duration-[540ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
-											bannersVisible
-												? "translate-y-0"
-												: "pointer-events-none -translate-y-[54px]",
-										)}
-									>
-										<SponsorCarousel
-											items={mobileHeaderItems}
-											variant="banner"
-											animateIn={false}
-										/>
-									</div>
-								) : null}
-
-								{!isMobile && sponsorHeaderItems.length > 0 ? (
-									<div
-										data-header-banner="true"
-										aria-hidden={!bannersVisible}
-										style={{
-											width: bannerShrinkable
-												? "100%"
-												: `${bannerDimensions.natural}px`,
-											maxWidth: `${bannerDimensions.natural}px`,
-											minWidth: bannerShrinkable
-												? `${Math.max(Math.round(bannerDimensions.natural * 0.5), 60)}px`
-												: `${bannerDimensions.natural}px`,
-										}}
-										className={cn(
-											"flex max-h-[38px] items-center justify-center overflow-hidden transition-transform duration-[540ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
-											bannerShrinkable ? "shrink" : "shrink-0",
-											bannersVisible
-												? "translate-y-0"
-												: "pointer-events-none -translate-y-[54px]",
-										)}
-									>
-										<SponsorCarousel
-											items={sponsorHeaderItems}
-											variant="banner"
-											animateIn={false}
-										/>
-									</div>
-								) : null}
 							</div>
 
 							<div
@@ -2438,8 +2188,6 @@ function AppLayoutContent() {
 							<div className="h-full overflow-hidden">
 								<AppSidebar
 									collapsed={false}
-									sponsors={sponsorSidebarLogoItems}
-									sidebarBanners={sponsorSidebarBanners}
 									inDrawer
 									onRequestExpand={handleDrawerClose}
 								/>
