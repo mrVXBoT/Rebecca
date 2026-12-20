@@ -75,6 +75,7 @@ var subscriptionClientConfigs = map[string]SubscriptionClientConfig{
 	"sing-box":     {Format: "sing-box", Media: "application/json", TemplateKey: "singbox_subscription_template"},
 	"clash":        {Format: "clash", Media: "text/yaml"},
 	"v2ray":        {Format: "v2ray", Media: "text/plain", Base64: true},
+	"npv":          {Format: "npv", Media: "text/plain; charset=utf-8"},
 	"outline":      {Format: "outline", Media: "application/json"},
 	"v2ray-json":   {Format: "v2ray-json", Media: "application/json", TemplateKey: "v2ray_subscription_template"},
 	"xray-json":    {Format: "xray-json", Media: "application/json", TemplateKey: "v2ray_subscription_template"},
@@ -97,6 +98,8 @@ func NormalizeSubscriptionClientType(value string) (string, bool) {
 	value = strings.ToLower(strings.TrimSpace(value))
 	value = strings.ReplaceAll(value, "_", "-")
 	switch value {
+	case "npvt", "npv-tunnel", "npvtunnel", "napsternetv":
+		value = "npv"
 	case "json":
 		value = "v2ray-json"
 	case "clashmeta", "clash.meta", "mihomo", "clash-mihomo":
@@ -514,6 +517,8 @@ func (s Service) generateSubscriptionConfig(ctx context.Context, user UserDetail
 	}
 	raw := connectable.Links
 	switch config.Format {
+	case "npv":
+		return renderNPVSubscription(raw)
 	case "v2ray":
 		if config.Dialect == subscriptionDialectShadowrocket {
 			for i, link := range raw {
@@ -1148,6 +1153,12 @@ func selectSubscriptionClientType(userAgent string, settings SubscriptionSetting
 		if re.MatchString(ua) {
 			return rule.Result
 		}
+	}
+	// Keep explicit routing policies authoritative; only identifiable NPV
+	// clients get this fallback. Generic Dart/CFNetwork requests are ambiguous
+	// and can select the explicit /npv subscription suffix instead.
+	if npvSubscriptionUserAgent.MatchString(ua) {
+		return "npv"
 	}
 	return "v2ray"
 }

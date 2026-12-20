@@ -151,6 +151,12 @@ func (r Repository) UserGet(ctx context.Context, req UserGetRequest) (UserDetail
 		return UserDetail{}, err
 	}
 	row.Links = links.Links
+	for _, link := range row.Links {
+		if strings.HasPrefix(link, "ssh://") && row.KeySubscriptionURL != "" {
+			row.NPVSubscriptionURL = strings.TrimRight(row.KeySubscriptionURL, "/") + "/npv"
+			break
+		}
+	}
 	return row, nil
 }
 

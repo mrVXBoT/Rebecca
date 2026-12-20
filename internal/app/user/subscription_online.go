@@ -122,6 +122,7 @@ func redactPlaceholderUser(user UserDetail, remark string) UserDetail {
 	user.Credentials = nil
 	user.CredentialKey = ""
 	user.KeySubscriptionURL = ""
+	user.NPVSubscriptionURL = ""
 	user.LinkData = nil
 	user.Inbounds = map[string][]string{}
 	user.ExcludedInbounds = map[string][]string{}

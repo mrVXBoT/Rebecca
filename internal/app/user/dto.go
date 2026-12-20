@@ -137,6 +137,7 @@ type UserDetail struct {
 	Username               string                    `json:"username"`
 	CredentialKey          string                    `json:"credential_key,omitempty"`
 	KeySubscriptionURL     string                    `json:"key_subscription_url,omitempty"`
+	NPVSubscriptionURL     string                    `json:"npv_subscription_url,omitempty"`
 	Status                 string                    `json:"status"`
 	UsedTraffic            int64                     `json:"used_traffic"`
 	LifetimeUsedTraffic    int64                     `json:"lifetime_used_traffic"`
