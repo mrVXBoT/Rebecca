@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { getAPIErrorMessage } from "./http";
+import { apiBaseURL, getAPIErrorMessage } from "./http";
 
 describe("getAPIErrorMessage", () => {
 	it("prefers the backend detail over the generic fetch error", () => {
@@ -16,5 +16,11 @@ describe("getAPIErrorMessage", () => {
 		expect(
 			getAPIErrorMessage({ response: { data: { detail: { port: "is busy" } } } }),
 		).toBe('{"port":"is busy"}');
+	});
+});
+
+describe("dashboard API base", () => {
+	it("uses the native API prefix when no build override is supplied", () => {
+		expect(apiBaseURL).toBe("/api/");
 	});
 });
