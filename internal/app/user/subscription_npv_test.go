@@ -267,3 +267,39 @@ func TestNPVSubscriptionAdvertisedOnlyForScopedSSHAndRedactedPlaceholder(t *test
 		t.Fatal("NPV SSH URL advertised without SSH configuration")
 	}
 }
+
+func TestNPVSubscriptionPreservesLegacySubscriptionWithoutCredentialKey(t *testing.T) {
+	service, _ := newNPVSubscriptionService(t)
+	if _, err := service.repo.db.Exec(`DELETE FROM service_hosts WHERE service_id=1 AND host_id NOT IN (7,8)`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.repo.db.Exec(`DELETE FROM user_credentials WHERE user_id=1 AND type<>'ssh'`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.repo.db.Exec(`UPDATE users SET credential_key=NULL,subscription_token='fedcba9876543210aabbccddeeff0011' WHERE id=1`); err != nil {
+		t.Fatal(err)
+	}
+	detail, err := service.UserGet(context.Background(), UserGetRequest{UserID: 1, Admin: AdminContext{Username: "owner", Role: "standard"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if detail.KeySubscriptionURL != "" || detail.NPVSubscriptionURL != strings.TrimRight(detail.SubscriptionURL, "/")+"/npv" {
+		t.Fatal("legacy subscription was lost or replaced")
+	}
+	request, ok := resolvePrefixedSubscriptionPath("/sub/fedcba9876543210aabbccddeeff0011/npv", "/sub/")
+	if !ok {
+		t.Fatal("legacy format URL failed to resolve")
+	}
+	request.ReadOnly = true
+	response, err := service.RenderSubscription(context.Background(), request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Count(string(response.Body), "npvt-ssh://") != 2 {
+		t.Fatal("legacy bearer did not return its SSH hosts")
+	}
+	var count int
+	if err := service.repo.db.QueryRow(`SELECT count(*) FROM users WHERE id=1 AND credential_key IS NULL AND subscription_token='fedcba9876543210aabbccddeeff0011'`).Scan(&count); err != nil || count != 1 {
+		t.Fatal("legacy credential was mutated")
+	}
+}
